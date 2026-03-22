@@ -1,0 +1,200 @@
+# ============================================================
+#  Password Generator
+#  Author: Jacob Lennon
+#  Description: A CLI tool to generate secure passwords with
+#               customisable length, character sets, and
+#               strength checking. Includes a saved vault.
+# ============================================================
+
+import random
+import string
+import re
+
+# --- Saved passwords (in-session vault) ---
+vault = []  # Each entry: {"label", "password"}
+
+# --- Helpers ---
+def divider():
+    print("\n" + "─" * 55 + "\n")
+
+def check_strength(password):
+    score = 0
+    feedback = []
+
+    if len(password) >= 8:  score += 1
+    else: feedback.append("Use at least 8 characters")
+
+    if len(password) >= 12: score += 1
+    if len(password) >= 16: score += 1
+
+    if re.search(r"[a-z]", password): score += 1
+    else: feedback.append("Add lowercase letters")
+
+    if re.search(r"[A-Z]", password): score += 1
+    else: feedback.append("Add uppercase letters")
+
+    if re.search(r"\d", password): score += 1
+    else: feedback.append("Add numbers")
+
+    if re.search(r"[^a-zA-Z0-9]", password): score += 1
+    else: feedback.append("Add symbols for extra strength")
+
+    if score <= 2:
+        label, icon = "Weak", "🔴"
+    elif score <= 4:
+        label, icon = "Fair", "🟡"
+    elif score <= 6:
+        label, icon = "Strong", "🟢"
+    else:
+        label, icon = "Very Strong", "🟢✅"
+
+    return label, icon, feedback
+
+# --- Generate password ---
+def generate_password():
+    divider()
+    print("  GENERATE PASSWORD\n")
+
+    # Length
+    while True:
+        try:
+            length = int(input("  Password length (8–64, recommended 16): "))
+            if 8 <= length <= 64:
+                break
+            print("  ⚠  Please enter a length between 8 and 64.")
+        except ValueError:
+            print("  ⚠  Please enter a number.")
+
+    # Character options
+    print("\n  Include in password:\n")
+    use_upper  = input("    Uppercase letters (A–Z)?  (yes/no, default yes): ").strip().lower() != "no"
+    use_lower  = input("    Lowercase letters (a–z)?  (yes/no, default yes): ").strip().lower() != "no"
+    use_digits = input("    Numbers (0–9)?             (yes/no, default yes): ").strip().lower() != "no"
+    use_symbols= input("    Symbols (!@#$...)?         (yes/no, default yes): ").strip().lower() != "no"
+
+    # Build character pool
+    pool = ""
+    if use_upper:   pool += string.ascii_uppercase
+    if use_lower:   pool += string.ascii_lowercase
+    if use_digits:  pool += string.digits
+    if use_symbols: pool += string.punctuation
+
+    if not pool:
+        print("\n  ⚠  You must include at least one character type. Defaulting to all.")
+        pool = string.ascii_letters + string.digits + string.punctuation
+
+    # Guarantee at least one of each selected type
+    guaranteed = []
+    if use_upper:   guaranteed.append(random.choice(string.ascii_uppercase))
+    if use_lower:   guaranteed.append(random.choice(string.ascii_lowercase))
+    if use_digits:  guaranteed.append(random.choice(string.digits))
+    if use_symbols: guaranteed.append(random.choice(string.punctuation))
+
+    # Fill remaining length
+    remaining = [random.choice(pool) for _ in range(length - len(guaranteed))]
+    all_chars = guaranteed + remaining
+    random.shuffle(all_chars)
+    password = "".join(all_chars)
+
+    # Show result
+    strength, icon, tips = check_strength(password)
+    divider()
+    print(f"  Generated Password:\n\n    {password}\n")
+    print(f"  Strength: {icon}  {strength}   (length: {length})")
+    if tips:
+        print("\n  Tips to improve:")
+        for tip in tips:
+            print(f"    • {tip}")
+
+    # Save to vault
+    save = input("\n  Save this password to vault? (yes/no): ").strip().lower()
+    if save == "yes":
+        label = input("  Label (e.g. 'Gmail', 'DCU Login'): ").strip()
+        if not label:
+            label = f"Password {len(vault) + 1}"
+        vault.append({"label": label, "password": password})
+        print(f"  ✅  Saved to vault as: {label}")
+
+    return password
+
+# --- View vault ---
+def view_vault():
+    divider()
+    print("  PASSWORD VAULT\n")
+    if not vault:
+        print("  No passwords saved yet.")
+        return
+    print(f"  {'#':<4} {'Label':<25} {'Password'}")
+    print("  " + "─" * 55)
+    for i, entry in enumerate(vault, 1):
+        print(f"  {i:<4} {entry['label']:<25} {entry['password']}")
+
+# --- Delete from vault ---
+def delete_from_vault():
+    if not vault:
+        print("  No passwords in vault.")
+        return
+    view_vault()
+    while True:
+        try:
+            n = int(input("\n  Enter number to delete (0 to cancel): "))
+            if n == 0:
+                return
+            if 1 <= n <= len(vault):
+                removed = vault.pop(n - 1)
+                print(f"\n  ✅  Deleted: {removed['label']}")
+                return
+            print(f"  ⚠  Enter a number between 1 and {len(vault)}.")
+        except ValueError:
+            print("  ⚠  Please enter a number.")
+
+# --- Check a custom password ---
+def check_custom():
+    divider()
+    print("  CHECK PASSWORD STRENGTH\n")
+    pw = input("  Enter a password to check: ")
+    strength, icon, tips = check_strength(pw)
+    print(f"\n  Strength: {icon}  {strength}   (length: {len(pw)})")
+    if tips:
+        print("\n  Suggestions:")
+        for tip in tips:
+            print(f"    • {tip}")
+    else:
+        print("\n  ✅  This is a strong password!")
+
+# --- Main ---
+def main():
+    divider()
+    print("       🔐   PASSWORD GENERATOR   🔐")
+    divider()
+
+    while True:
+        print("  Options:\n")
+        print("    1. Generate a new password")
+        print("    2. Check strength of a password")
+        print("    3. View saved vault")
+        print("    4. Delete from vault")
+        print("    5. Exit\n")
+
+        choice = input("  Enter option (1–5): ").strip()
+        divider()
+
+        if choice == "1":
+            generate_password()
+        elif choice == "2":
+            check_custom()
+        elif choice == "3":
+            view_vault()
+        elif choice == "4":
+            delete_from_vault()
+        elif choice == "5":
+            print("  🔒  Stay secure. Goodbye!")
+            divider()
+            break
+        else:
+            print("  ⚠  Please enter a number between 1 and 5.")
+
+        divider()
+
+if __name__ == "__main__":
+    main()
